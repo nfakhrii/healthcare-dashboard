@@ -51,6 +51,20 @@ ADMISSION_COLORS = {
     "Emergency": C["coral"],
 }
 GENDER_COLORS = {"Male": "#2563EB", "Female": "#DB2777"}
+AGE_COLORS = {
+    "13–17": "#64748B",
+    "18–34": "#0891B2",
+    "35–49": "#059669",
+    "50–64": "#D97706",
+    "65–79": "#7C3AED",
+    "80–89": "#DB2777",
+}
+BLOOD_TYPE_COLORS = {
+    "A+": "#2563EB", "A-": "#60A5FA",
+    "B+": "#059669", "B-": "#6EE7B7",
+    "AB+": "#7C3AED", "AB-": "#C4B5FD",
+    "O+": "#D97706", "O-": "#FBBF24",
+}
 INSURANCE_COLORS = {
     "Aetna": "#2563EB",
     "Blue Cross": "#059669",
@@ -118,6 +132,12 @@ st.markdown(
     div[data-testid="stDateInput"] input { background:#FFFFFF; border-color:#DCE4ED; color:#1D2B3A; }
     div[data-testid="stPopover"] div[data-baseweb="popover"] { background:#FFFFFF; }
     .stButton button, .stDownloadButton button { border-radius:9px; }
+    /* Warna teks tombol primary menjadi putih */
+    div[data-testid="stButton"] button[kind="primary"],
+    div[data-testid="stButton"] button[kind="primary"] p {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+    }
     hr { border-color:#DCE4ED; }
     </style>
     """,
@@ -328,31 +348,90 @@ def reset_filters():
 
 
 with st.container(border=True):
-    top = st.columns([1.45, 1.3, 1.0, 1.15, 0.8])
+    # Semua komponen disejajarkan ke bagian bawah
+    top = st.columns(
+        [1.45, 1.3, 1.0, 1.15, 0.8],
+        vertical_alignment="bottom",
+    )
+
     with top[0]:
         selected_date = st.date_input(
-            "Admission period", value=(MIN_DATE, MAX_DATE),
-            min_value=MIN_DATE, max_value=MAX_DATE,
-            format="DD/MM/YYYY", key="date_filter",
+            "Admission period",
+            value=(MIN_DATE, MAX_DATE),
+            min_value=MIN_DATE,
+            max_value=MAX_DATE,
+            format="DD/MM/YYYY",
+            key="date_filter",
         )
+
     with top[1]:
-        st.multiselect("Medical condition", CONDITIONS, key="condition_filter", placeholder="All conditions")
+        st.multiselect(
+            "Medical condition",
+            CONDITIONS,
+            key="condition_filter",
+            placeholder="All conditions",
+        )
+
     with top[2]:
-        st.multiselect("Gender", GENDERS, key="gender_filter", placeholder="All genders")
+        st.multiselect(
+            "Gender",
+            GENDERS,
+            key="gender_filter",
+            placeholder="All genders",
+        )
+
     with top[3]:
-        st.multiselect("Age group", AGES, key="age_filter", placeholder="All age groups")
+        st.multiselect(
+            "Age group",
+            AGES,
+            key="age_filter",
+            placeholder="All age groups",
+        )
+
     with top[4]:
-        st.button("↺ Reset", on_click=reset_filters, use_container_width=True)
+        st.button(
+            "↺ Reset",
+            on_click=reset_filters,
+            use_container_width=True,
+            type="primary",
+        )
 
     with st.popover("More filters", icon="⚙️"):
         extra1, extra2 = st.columns(2)
+
         with extra1:
-            st.multiselect("Admission type", ADMISSIONS, key="admission_filter", placeholder="All types")
-            st.multiselect("Test results", TESTS, key="test_filter", placeholder="All results")
-            st.multiselect("Blood type", BLOOD_TYPES, key="blood_filter", placeholder="All blood types")
+            st.multiselect(
+                "Admission type",
+                ADMISSIONS,
+                key="admission_filter",
+                placeholder="All types",
+            )
+            st.multiselect(
+                "Test results",
+                TESTS,
+                key="test_filter",
+                placeholder="All results",
+            )
+            st.multiselect(
+                "Blood type",
+                BLOOD_TYPES,
+                key="blood_filter",
+                placeholder="All blood types",
+            )
+
         with extra2:
-            st.multiselect("Insurance provider", INSURERS, key="insurance_filter", placeholder="All providers")
-            st.multiselect("Medication", MEDICATIONS, key="medication_filter", placeholder="All medications")
+            st.multiselect(
+                "Insurance provider",
+                INSURERS,
+                key="insurance_filter",
+                placeholder="All providers",
+            )
+            st.multiselect(
+                "Medication",
+                MEDICATIONS,
+                key="medication_filter",
+                placeholder="All medications",
+            )
 
 # date_input can return a date or a tuple/list depending on user interaction.
 if isinstance(selected_date, (tuple, list)):
@@ -403,15 +482,8 @@ valid_test_rows = filtered["Test Results"].notna().sum()
 abnormal_share = (filtered["Test Results"].eq("Abnormal").sum() / valid_test_rows * 100) if valid_test_rows else np.nan
 
 
-def kpi_row(show_clinical=True):
-    values = [
-        ("Admission records", fmt_num(n_records), "Records after exact deduplication"),
-        ("Avg. length of stay", f"{fmt_num(avg_los, 1)} days", "Calendar days"),
-        ("Avg. valid billing", fmt_num(avg_bill, 2), "Dataset units"),
-        ("Total valid billing", fmt_compact(total_bill), "Dataset units"),
-    ]
-    if show_clinical:
-        values.append(("Abnormal test share", f"{fmt_num(abnormal_share, 1)}%", "Share of selected records"))
+def render_metric_row(values):
+    """Render KPI cards from (label, value, help_text) tuples."""
     cols = st.columns(len(values))
     for col, (label, value, help_text) in zip(cols, values):
         col.metric(label, value, help=help_text)
@@ -425,110 +497,199 @@ def no_data(message="No data available for this selection."):
 # 7. OVERVIEW
 # ============================================================
 if view == "Overview":
-    st.markdown('<div class="page-title">Overview</div><div class="page-sub">A concise view of admission patterns and healthcare activity.</div>', unsafe_allow_html=True)
-    kpi_row()
+    st.markdown(
+        '<div class="page-title">Overview</div>'
+        '<div class="page-sub">Executive snapshot of admission activity and the most important signals.</div>',
+        unsafe_allow_html=True,
+    )
+
+    overview_metrics = [
+        ("Admission records", fmt_num(n_records), "Number of admission records after exact deduplication"),
+        ("Average length of stay", f"{fmt_num(avg_los, 1)} days", "Average recorded stay duration"),
+        ("Abnormal test share", f"{fmt_num(abnormal_share, 1)}%", "Among records with a non-missing test result"),
+        ("Average valid billing", fmt_num(avg_bill, 2), "Dataset units; valid billing values only"),
+    ]
+    render_metric_row(overview_metrics)
+
     if invalid_bill:
         st.markdown(
-            f'<div class="quality-strip">⚠ {invalid_bill:,} billing values ({invalid_share:.2f}%) are invalid or missing and excluded from billing calculations.</div>',
+            f'<div class="quality-strip">⚠ {invalid_bill:,} billing values ({invalid_share:.2f}%) are invalid or missing. '
+            f'They are excluded from billing calculations; admission records remain included.</div>',
             unsafe_allow_html=True,
         )
     st.write("")
 
-    left, right = st.columns([1.65, 1], gap="large")
+    # Row 1: time trend and condition distribution.
+    left, right = st.columns([1.6, 1.45], gap="large")
     with left:
         with st.container(border=True):
             section("ADMISSION TREND", "Monthly admission records")
             month_series = filtered.dropna(subset=["Date of Admission"]).groupby(
                 pd.Grouper(key="Date of Admission", freq="MS")
             ).size()
+
             if not month_series.empty:
                 month_index = pd.date_range(month_series.index.min(), month_series.index.max(), freq="MS")
                 month_series = month_series.reindex(month_index, fill_value=0)
                 monthly = month_series.rename_axis("Month").rename("Records").reset_index()
-                fig = px.area(monthly, x="Month", y="Records", markers=True,
-                              color_discrete_sequence=[C["blue"]])
-                fig.update_traces(line=dict(width=2.5, color=C["blue"]), fillcolor="rgba(37,99,235,0.13)")
+
+                fig = px.area(
+                    monthly, x="Month", y="Records", markers=True,
+                    color_discrete_sequence=[C["blue"]],
+                )
+                fig.update_traces(
+                    line=dict(width=2.5, color=C["blue"]),
+                    fillcolor="rgba(37,99,235,0.13)",
+                )
                 fig.update_xaxes(dtick="M3", tickformat="%b %Y")
-                fig.update_layout(yaxis_title="Admission records", xaxis_title="", showlegend=False, hovermode="x unified")
+                fig.update_layout(
+                    yaxis_title="Admission records", xaxis_title="",
+                    showlegend=False, hovermode="x unified",
+                )
                 chart(fig, 340, "overview_monthly")
+
                 if date_start.day != 1 or date_end != (pd.Timestamp(date_end) + pd.offsets.MonthEnd(0)).date():
                     st.caption("Boundary months may be partial based on the selected date range.")
             else:
-                no_data()
+                no_data("No valid admission dates in this selection.")
+
     with right:
         with st.container(border=True):
             section("CONDITION MIX", "Admission by medical condition")
-            cdf = filtered["Medical Condition"].value_counts().rename_axis("Condition").reset_index(name="Records").sort_values("Records")
-            fig = px.bar(cdf, x="Records", y="Condition", orientation="h", color="Condition",
-                         color_discrete_map=CONDITION_COLORS, text="Records")
-            fig.update_traces(texttemplate="%{text:,}", textposition="outside", cliponaxis=False)
-            fig.update_layout(xaxis_title="Records", yaxis_title="", showlegend=False, margin=dict(r=55))
-            chart(fig, 340, "overview_conditions")
+            cdf = (
+                filtered["Medical Condition"].value_counts()
+                .rename_axis("Condition").reset_index(name="Records")
+                .sort_values("Records")
+            )
+            if not cdf.empty:
+                # Use preformatted labels and reserve extra x-axis space so
+                # the values remain fully visible outside the bars.
+                cdf["Label"] = cdf["Records"].map(
+                    lambda value: f"{int(value):,}".replace(",", ".")
+                )
+                max_records = int(cdf["Records"].max())
 
-    a, b, c = st.columns(3, gap="large")
-    with a:
-        with st.container(border=True):
-            section("AGE PROFILE", "Admission by age group")
-            adf = filtered["Age Group"].value_counts().reindex(AGE_ORDER, fill_value=0).rename_axis("Age group").reset_index(name="Records")
-            adf = adf[adf["Age group"].isin(st.session_state["age_filter"] or AGE_ORDER)]
-            fig = px.bar(adf, x="Age group", y="Records", color="Age group",
-                         color_discrete_sequence=[C["blue"], C["cyan"], C["teal"], C["amber"], C["purple"], C["pink"]])
-            fig.update_layout(xaxis_title="", yaxis_title="Records", showlegend=False)
-            chart(fig, 285, "overview_age")
-    with b:
+                fig = px.bar(
+                    cdf, x="Records", y="Condition", orientation="h",
+                    color="Condition", color_discrete_map=CONDITION_COLORS,
+                    text="Label",
+                    hover_data={"Records": ":,", "Label": False},
+                )
+                fig.update_traces(
+                    texttemplate="%{text}",
+                    textposition="outside",
+                    cliponaxis=False,
+                    outsidetextfont=dict(size=12, color="#334155"),
+                )
+                fig.update_layout(
+                    xaxis_title="Admission records",
+                    yaxis_title="",
+                    showlegend=False,
+                    margin=dict(l=12, r=65, t=22, b=48),
+                    uniformtext_minsize=10,
+                    uniformtext_mode="show",
+                )
+                fig.update_xaxes(
+                    range=[0, max_records * 1.18],
+                    separatethousands=True,
+                )
+                chart(fig, 340, "overview_conditions")
+
+                st.caption(
+                    "Labels show the number of admission records for each condition."
+                )
+            else:
+                no_data()
+
+    # Row 2: admission type plus concise data-driven highlights.
+    left, right = st.columns([1, 2], gap="large")
+    with left:
         with st.container(border=True):
             section("ADMISSION TYPE", "Admission composition")
-            adf = filtered["Admission Type"].value_counts().rename_axis("Type").reset_index(name="Records")
-            fig = px.pie(adf, names="Type", values="Records", hole=0.66, color="Type",
-                         color_discrete_map=ADMISSION_COLORS)
-            fig.update_traces(textinfo="percent+label", textposition="inside")
-            fig.update_layout(showlegend=False)
-            chart(fig, 285, "overview_admission_type")
-    with c:
+            admission_df = (
+                filtered["Admission Type"].value_counts()
+                .rename_axis("Admission type").reset_index(name="Records")
+            )
+            if not admission_df.empty:
+                fig = px.pie(
+                    admission_df, names="Admission type", values="Records",
+                    hole=0.66, color="Admission type",
+                    color_discrete_map=ADMISSION_COLORS,
+                )
+                fig.update_traces(
+                    textinfo="percent+label", textposition="inside",
+                    sort=False,
+                )
+                fig.update_layout(showlegend=False)
+                chart(fig, 285, "overview_admission_type")
+            else:
+                no_data()
+
+    with right:
         with st.container(border=True):
-            section("GENDER PROFILE", "Gender composition")
-            gdf = filtered["Gender"].value_counts().rename_axis("Gender").reset_index(name="Records")
-            fig = px.pie(gdf, names="Gender", values="Records", hole=0.66, color="Gender",
-                         color_discrete_map=GENDER_COLORS)
-            fig.update_traces(textinfo="percent+label", textposition="inside")
-            fig.update_layout(showlegend=False)
-            chart(fig, 285, "overview_gender")
+            section("KEY SIGNALS", "Highlights from the current selection")
 
-    with st.container(border=True):
-        section("CLINICAL SNAPSHOT", "Test result mix by medical condition")
-        ctab = pd.crosstab(filtered["Medical Condition"], filtered["Test Results"], normalize="index").mul(100)
-        long = ctab.reindex(columns=TEST_ORDER, fill_value=0).reset_index().melt(
-            id_vars="Medical Condition", var_name="Result", value_name="Share"
-        )
-        fig = px.bar(long, x="Medical Condition", y="Share", color="Result", barmode="stack",
-                     color_discrete_map=TEST_COLORS, category_orders={"Result": TEST_ORDER})
-        fig.update_layout(xaxis_title="", yaxis_title="Share of test results", yaxis=dict(range=[0, 100], ticksuffix="%"))
-        chart(fig, 330, "overview_test_mix")
+            top_cond = filtered["Medical Condition"].value_counts()
+            top_adm = filtered["Admission Type"].value_counts()
+            month_counts = (
+                filtered.dropna(subset=["Date of Admission"])
+                .groupby(pd.Grouper(key="Date of Admission", freq="MS"))
+                .size()
+            )
+            peak_month = month_counts.idxmax().strftime("%b %Y") if not month_counts.empty else "—"
+            peak_month_count = int(month_counts.max()) if not month_counts.empty else 0
 
-    st.markdown("")
-    insights = st.columns(3)
-    top_cond = filtered["Medical Condition"].value_counts()
-    top_age = filtered["Age Group"].value_counts().reindex(AGE_ORDER).dropna()
-    top_adm = filtered["Admission Type"].value_counts()
-    with insights[0]:
-        insight("Most frequent condition", top_cond.index[0] if len(top_cond) else "—",
-                f"{top_cond.iloc[0]:,} records · {top_cond.iloc[0]/n_records*100:.1f}%" if len(top_cond) else "—",
-                CONDITION_COLORS.get(top_cond.index[0], C["blue"]) if len(top_cond) else C["blue"])
-    with insights[1]:
-        insight("Largest age group", str(top_age.idxmax()) if not top_age.empty else "—",
-                f"{top_age.max():,.0f} records · {top_age.max()/n_records*100:.1f}%" if not top_age.empty else "—", C["teal"])
-    with insights[2]:
-        insight("Most common admission type", top_adm.index[0] if len(top_adm) else "—",
-                f"{top_adm.iloc[0]:,} records · {top_adm.iloc[0]/n_records*100:.1f}%" if len(top_adm) else "—",
-                ADMISSION_COLORS.get(top_adm.index[0], C["amber"]) if len(top_adm) else C["amber"])
+            signal_cols = st.columns(3)
+            with signal_cols[0]:
+                insight(
+                    "Most frequent condition",
+                    top_cond.index[0] if not top_cond.empty else "—",
+                    f"{int(top_cond.iloc[0]):,} records · {top_cond.iloc[0] / n_records * 100:.1f}%"
+                    if not top_cond.empty else "No category",
+                    CONDITION_COLORS.get(top_cond.index[0], C["blue"]) if not top_cond.empty else C["blue"],
+                )
+            with signal_cols[1]:
+                insight(
+                    "Most common admission",
+                    top_adm.index[0] if not top_adm.empty else "—",
+                    f"{int(top_adm.iloc[0]):,} records · {top_adm.iloc[0] / n_records * 100:.1f}%"
+                    if not top_adm.empty else "No category",
+                    ADMISSION_COLORS.get(top_adm.index[0], C["amber"]) if not top_adm.empty else C["amber"],
+                )
+            with signal_cols[2]:
+                insight(
+                    "Busiest admission month",
+                    peak_month,
+                    f"{peak_month_count:,} records in the selected period",
+                    C["teal"],
+                )
+
+            # Tambahkan ruang di bagian bawah container
+            st.markdown(
+                "<div style='height: 16px;'></div>",
+                unsafe_allow_html=True,
+            )
 
 
-# ============================================================
 # 8. DEMOGRAPHICS
 # ============================================================
 elif view == "Demographics":
     st.markdown('<div class="page-title">Demographics</div><div class="page-sub">Explore age, gender, and blood-type composition in admission records.</div>', unsafe_allow_html=True)
-    kpi_row(show_clinical=False)
+    age_mean = filtered["Age"].mean()
+    age_median = filtered["Age"].median()
+    age_counts = filtered["Age Group"].value_counts()
+    top_age_group = age_counts.idxmax() if not age_counts.empty else "—"
+    gender_counts = filtered["Gender"].value_counts()
+    female_share = (
+        gender_counts.get("Female", 0) / gender_counts.sum() * 100
+        if gender_counts.sum() else np.nan
+    )
+    render_metric_row([
+        ("Average age", f"{fmt_num(age_mean, 1)} years", "Mean age in the selected admission records"),
+        ("Median age", f"{fmt_num(age_median, 0)} years", "Middle age value"),
+        ("Largest age group", str(top_age_group), "Group with the most admission records"),
+        ("Female share", f"{fmt_num(female_share, 1)}%", "Share among records with a gender value"),
+    ])
 
     left, right = st.columns(2, gap="large")
     with left:
@@ -536,7 +697,7 @@ elif view == "Demographics":
             section("AGE DISTRIBUTION", "Admission by age group")
             age_df = filtered["Age Group"].value_counts().reindex(AGE_ORDER, fill_value=0).rename_axis("Age group").reset_index(name="Records")
             fig = px.bar(age_df, x="Age group", y="Records", color="Age group",
-                         color_discrete_sequence=[C["blue"], C["cyan"], C["teal"], C["amber"], C["purple"], C["pink"]],
+                         color_discrete_map=AGE_COLORS,
                          text="Records")
             fig.update_traces(texttemplate="%{text:,}", textposition="outside", cliponaxis=False)
             fig.update_layout(xaxis_title="Age group (years)", yaxis_title="Admission records", showlegend=False)
@@ -555,9 +716,10 @@ elif view == "Demographics":
         with st.container(border=True):
             section("BLOOD TYPE", "Admission by blood type")
             bdf = filtered["Blood Type"].value_counts().rename_axis("Blood type").reset_index(name="Records").sort_values("Records")
-            palette = px.colors.qualitative.Bold
-            color_map = {name: palette[i % len(palette)] for i, name in enumerate(sorted(bdf["Blood type"].unique()))}
-            fig = px.bar(bdf, x="Records", y="Blood type", orientation="h", color="Blood type", color_discrete_map=color_map)
+            fig = px.bar(
+                bdf, x="Records", y="Blood type", orientation="h",
+                color="Blood type", color_discrete_map=BLOOD_TYPE_COLORS,
+            )
             fig.update_layout(xaxis_title="Admission records", yaxis_title="", showlegend=False)
             chart(fig, 350, "demo_blood")
     with right:
@@ -584,12 +746,23 @@ elif view == "Demographics":
 # ============================================================
 elif view == "Clinical":
     st.markdown('<div class="page-title">Clinical & Operations</div><div class="page-sub">Compare test outcomes, medication patterns, and length of stay.</div>', unsafe_allow_html=True)
-    kpi_row(show_clinical=True)
+    median_los = los_valid["Length of Stay"].median()
+    valid_medication_rows = filtered["Medication"].notna().sum()
+    most_common_medication = (
+        filtered["Medication"].mode().iat[0]
+        if not filtered["Medication"].dropna().empty else "—"
+    )
+    render_metric_row([
+        ("Average length of stay", f"{fmt_num(avg_los, 1)} days", "Mean recorded stay duration"),
+        ("Median length of stay", f"{fmt_num(median_los, 0)} days", "Middle recorded stay duration"),
+        ("Abnormal test share", f"{fmt_num(abnormal_share, 1)}%", "Among records with a non-missing test result"),
+        ("Most recorded medication", most_common_medication, f"{valid_medication_rows:,} records with medication data"),
+    ])
 
     left, right = st.columns(2, gap="large")
     with left:
         with st.container(border=True):
-            section("TEST OUTCOMES", "Test result composition by condition")
+            section("TEST OUTCOMES", "Test result composition by condition", "Each condition is normalized to 100% for fair comparison.")
             ct = pd.crosstab(filtered["Medical Condition"], filtered["Test Results"], normalize="index").mul(100)
             long = ct.reindex(columns=TEST_ORDER, fill_value=0).reset_index().melt(
                 id_vars="Medical Condition", var_name="Test result", value_name="Share"
